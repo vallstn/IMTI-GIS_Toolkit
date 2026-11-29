@@ -1,0 +1,71 @@
+from qgis.PyQt.QtWidgets import QComboBox, QFormLayout, QLineEdit
+
+from ..core.aoi_utils import AoiExtent
+from .base_window import BaseDownloaderWindow
+
+
+class SrtmDownloaderWindow(BaseDownloaderWindow):
+    """Dedicated window for searching & downloading SRTM 30m DEM tiles from NASA Earthdata."""
+
+    PROVIDER_KEY = "SRTM"
+    WINDOW_TITLE = "SRTM DEM Tile Downloader (NASA Earthdata Search)"
+    REQUIRES_LOGIN = True
+    SHOW_TEMPORAL_FILTERS = False
+    SHOW_CLOUD_FILTER = False
+
+    def _build_credentials_ui(self, form: QFormLayout) -> None:
+        self.ed_user_edit = QLineEdit(
+            self._saved_secrets.get("username", ""),
+            self.cred_box,
+        )
+        self.ed_user_edit.setPlaceholderText("NASA Earthdata Login Username")
+
+        self.ed_pass_edit = QLineEdit(
+            self._saved_secrets.get("password", ""),
+            self.cred_box,
+        )
+        self.ed_pass_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.ed_pass_edit.setPlaceholderText("NASA Earthdata Login Password")
+
+        self.ed_token_edit = QLineEdit(
+            self._saved_secrets.get("bearer_token", ""),
+            self.cred_box,
+        )
+        self.ed_token_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.ed_token_edit.setPlaceholderText("Optional Earthdata Bearer Token (overrides password if set)")
+
+        form.addRow("Earthdata Username:", self.ed_user_edit)
+        form.addRow("Earthdata Password:", self.ed_pass_edit)
+        form.addRow("Bearer Token (Optional):", self.ed_token_edit)
+
+    def _build_provider_filters_ui(self, form: QFormLayout) -> None:
+        self.srtm_product_combo = QComboBox(self.params_box)
+        self.srtm_product_combo.addItem("SRTMGL1 v003 — NASA SRTM Global 1 arc-second (~30m .hgt.zip)", ("SRTMGL1", "003"))
+        self.srtm_product_combo.addItem("NASADEM_HGT v001 — NASADEM Merged DEM 1 arc-second (~30m)", ("NASADEM_HGT", "001"))
+        form.addRow("DEM Collection:", self.srtm_product_combo)
+
+    def _secret_values(self) -> dict[str, str]:
+        return {
+            "username": self.ed_user_edit.text().strip(),
+            "password": self.ed_pass_edit.text(),
+            "bearer_token": self.ed_token_edit.text().strip(),
+        }
+
+    def _collect_auth_params(self) -> dict[str, object]:
+        user = self.ed_user_edit.text().strip()
+        pwd = self.ed_pass_edit.text()
+        tok = self.ed_token_edit.text().strip()
+        if not tok and (not user or not pwd):
+            raise ValueError("Enter your NASA Earthdata username & password (or Bearer Token).")
+        return {"username": user, "password": pwd, "bearer_token": tok}
+
+    def _collect_search_params(self, aoi: AoiExtent) -> dict[str, object]:
+        short_name, version = self.srtm_product_combo.currentData()
+        return {
+            "aoi": aoi,
+            "short_name": short_name,
+            "version": version,
+            "username": self.ed_user_edit.text().strip(),
+            "password": self.ed_pass_edit.text(),
+            "bearer_token": self.ed_token_edit.text().strip(),
+        }

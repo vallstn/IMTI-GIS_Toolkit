@@ -1,0 +1,39 @@
+[general]
+name=IMTI-GIS Toolkit
+qgisMinimumVersion=3.44
+qgisMaximumVersion=4.99
+description=Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) toolkit combining SRTM DEM, Landsat, Sentinel-1/2, IMD Pune gridded rainfall, and TNWRIMS GeoServer WFS downloaders with HydroRS Sentinel-2 water spread extraction, Strahler stream ordering, Auto-UTM catchment delineation, tank water balance simulation, and an Elevation-Area-Storage hypsometric dock panel.
+version=1.6.6
+author=Vallatharasan Muthu
+email=vallatharasan@gmail.com
+license=GPL-3.0-or-later
+about=Combines five independent EO/meteorological/TNWRIMS WFS data downloader windows with three HydroRS Processing algorithms (Water Spread & DEM Conditioning, Auto-UTM Catchment Delineation with integrated Strahler Stream Ordering, Tank Monthly Water Balance) and an interactive Elevation-Area-Storage & Hypsometric Curve dock widget.
+tracker=https://github.com/vallstn/IMTI-GIS_Toolkit/issues
+repository=https://github.com/vallstn/IMTI-GIS_Toolkit
+tags=srtm,dem,landsat,sentinel,imd,rainfall,wfs,vector,tnwrims,geoserver,tamilnadu,geotiff,usgs,earthdata,copernicus,download,hydrology,water resources,remote sensing,ndwi,mndwi,watershed,strahler,hypsometric,qt6
+category=Analysis
+icon=icons/hydro_icon.svg
+experimental=False
+deprecated=False
+supportsQt6=True
+changelog=1.6.6
+    * SAGA: a saga_cmd already on PATH now competes on version with the bundled ones, so a stale older SAGA on PATH can no longer win.
+    1.6.5
+    * SAGA: the chosen (newest) SAGA is now the only SAGA on PATH and comes first, fixing batch scripts that ran an older saga_cmd than the one detected.
+    1.6.4
+    * SAGA probe: a printed tool list now counts as success (saga_cmd exits 1 when only a library is given); with several SAGA versions installed the newest one is used.
+    1.6.3
+    * SAGA probe: reports the detected SAGA version and the real saga_cmd error text instead of a truncated banner.
+    1.6.2
+    * Auto-UTM Catchment: SAGA engine now finds the saga_cmd bundled with QGIS on Windows (apps/saga*), reports whether saga_cmd or the SAGA NextGen provider is missing, and labels fallback results as Native_D8.
+    1.6.1
+    * Fixed AttributeError: Qgis has no attribute TaskFlag on QGIS 4 (QgsTask.Flag.CanCancel is the correct spelling).
+    1.6.0
+    * QGIS 4 / Qt6 compatibility hardening using PyQGIS scoped enums only (Qgis.MessageLevel, Qgis.WkbType, Qgis.LayerFilter, Qgis.ProcessingSourceType, Qgis.ProcessingNumberParameterType, Qgis.ProcessingFileParameterBehavior, Qgis.ProcessingParameterFlag); removed the try/except Qt5-vs-Qt6 shim (core/qt_compat.py).
+    * New core/compat.py: runtime environment check built on Qgis.versionInt(), QT_VERSION_STR and enum probes; menu entry "About / Compatibility Check".
+    * Security: portal passwords/tokens are no longer stored as clear text in QgsSettings; they now live in the QGIS authentication database (legacy values are migrated and deleted).
+    * TNWRIMS WFS: the unverified-TLS fallback is now an explicit, logged option instead of a silent one.
+    * Processing: scoped GDAL exception mode (no more global gdal.UseExceptions() at import), context.ellipsoid() instead of context.project().ellipsoid(), fail-fast parameter validation and cancel checks in Auto-UTM Catchment, post-processor keep-alive fix for output styling, shared HydroAlgorithmBase.
+    * Architecture: provider handler registries in core/tasks.py, pure-NumPy D8 kernels moved to core/hydro_d8.py, SAGA/Flatpak bridge moved to core/saga_bridge.py (cached probe), Elevation-Area-Storage dock now computes in a background QgsTask.
+    * Cancelling a search/download no longer shows an error dialog.
+    1.5.10 and earlier: see README.md (SAGA 9 / Flatpak bridging, Strahler consolidation, Landsat fixes, HydroRS merge).
