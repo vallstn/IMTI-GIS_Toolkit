@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # same major.minor as QGIS 3.44 / 4.x bundles
+
+      - name: Install test dependencies
+        run: pip install numpy ruff
+
+      - name: Lint (syntax errors, undefined names, unused imports)
+        run: ruff check . --select F,E9 --exclude tests
+
+      - name: PyQGIS / Qt6 compatibility scan (removed or deprecated spellings)
+        run: python tests/pyqgis_compat_scan.py .
+
+      - name: Unit tests (QGIS is stubbed, no QGIS install needed)
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Plugin metadata sanity
+        run: |
+          python - <<'PY'
+          import configparser, re, sys
+          c = configparser.ConfigParser(interpolation=None)
+          c.read("metadata.txt", encoding="utf-8")
+          g = c["general"]
+          assert re.fullmatch(r"\d+\.\d+\.\d+", g["version"]), "version must be X.Y.Z"
+          assert g["supportsQt6"] == "True"
+          for key in ("name", "description", "about", "author", "email", "repository", "tracker", "qgisMinimumVersion"):
+              assert g.get(key, "").strip(), f"metadata.txt: missing {key}"
+          print("metadata OK, version", g["version"])
+          PY

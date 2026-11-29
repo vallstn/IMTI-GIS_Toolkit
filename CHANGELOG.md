@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to the IMTI-GIS Toolkit. Versions follow `metadata.txt`.
+
+## [1.6.6] - 2026-11-29
+- SAGA: a `saga_cmd` already on `PATH` now competes on version with the ones bundled with QGIS, so a stale older SAGA can no longer win.
+
+## [1.6.5] - 2026-11-29
+- SAGA: the chosen (newest) SAGA is now the only SAGA on `PATH` and comes first, fixing batch scripts that ran an older `saga_cmd` than the one detected.
+
+## [1.6.4] - 2026-11-29
+- SAGA probe: a printed tool list counts as success (`saga_cmd <library>` exits with code 1); with several SAGA versions installed the newest is used.
+
+## [1.6.3] - 2026-11-29
+- SAGA probe reports the detected SAGA version and the real `saga_cmd` error text instead of a truncated banner.
+
+## [1.6.2] - 2026-11-29
+- Auto-UTM Catchment: the SAGA engine finds the `saga_cmd` bundled with QGIS on Windows (`apps/saga*`), says whether `saga_cmd` or the SAGA NextGen provider is missing, and labels fallback results `Native_D8`.
+
+## [1.6.1] - 2026-11-29
+- Fixed `AttributeError: Qgis has no attribute TaskFlag` on QGIS 4 (`QgsTask.Flag.CanCancel` is the correct spelling).
+
+## [1.6.0] - 2026-11-29
+- QGIS 4 / Qt6 compatibility using PyQGIS scoped enums (`Qgis.MessageLevel`, `Qgis.WkbType`, `Qgis.LayerFilter`, `Qgis.ProcessingSourceType`, `Qgis.ProcessingNumberParameterType`, `Qgis.ProcessingFileParameterBehavior`, `Qgis.ProcessingParameterFlag`); removed the Qt5/Qt6 try/except shim (`core/qt_compat.py`).
+- New `core/compat.py` and menu entry *About / Compatibility Check*.
+- Security: portal passwords/tokens are stored in the QGIS authentication database instead of clear text in `QgsSettings`; legacy values are migrated and deleted.
+- TNWRIMS WFS: the unverified-TLS fallback is now an explicit, logged option.
+- Processing: scoped GDAL exception mode, `context.ellipsoid()`, fail-fast parameter validation and cancel checks in Auto-UTM Catchment, post-processor keep-alive, shared `HydroAlgorithmBase`.
+- Architecture: provider handler registries in `core/tasks.py`; D8 kernels in `core/hydro_d8.py`; SAGA/Flatpak bridge in `core/saga_bridge.py`; the Elevation-Area-Storage dock computes in a background `QgsTask`.
+- Cancelling a search or download no longer shows an error dialog.
+
+## [1.5.10] and earlier
+- SAGA 9 / Flatpak bridging, Strahler consolidation into Auto-UTM Catchment, Landsat download fixes, merge of the HydroRS toolkit. See the git history.

@@ -1,0 +1,55 @@
+name: Release
+
+# Push a tag such as  v1.6.6  to build and publish the plugin zip.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match metadata.txt version
+        run: |
+          VERSION=$(sed -n 's/^version=//p' metadata.txt | tr -d '\r' | head -n1)
+          echo "metadata version: $VERSION, tag: ${GITHUB_REF_NAME}"
+          if [ "v$VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match metadata.txt version v$VERSION"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build zip (top-level folder must be IMTI-GIS_Toolkit)
+        run: |
+          set -euo pipefail
+          PLUGIN=IMTI-GIS_Toolkit
+          mkdir -p "build/$PLUGIN"
+          git archive HEAD | tar -x -C "build/$PLUGIN"
+          cd "build/$PLUGIN"
+          # not part of the installed plugin
+          rm -rf .github .gitignore .gitattributes CHANGELOG.md
+          find . -name "__pycache__" -prune -exec rm -rf {} + || true
+          find . -name "*.pyc" -delete
+          cd ..
+          zip -qr "../${PLUGIN}-v${VERSION//./_}.zip" "$PLUGIN"
+          cd ..
+          unzip -l "${PLUGIN}-v${VERSION//./_}.zip" | tail -n 5
+          # sanity: only one top-level folder and metadata.txt is directly inside it
+          test "$(unzip -Z1 "${PLUGIN}-v${VERSION//./_}.zip" | cut -d/ -f1 | sort -u)" = "$PLUGIN"
+          unzip -Z1 "${PLUGIN}-v${VERSION//./_}.zip" | grep -qx "$PLUGIN/metadata.txt"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
+          gh release create "${GITHUB_REF_NAME}" \
+            "IMTI-GIS_Toolkit-v${VERSION//./_}.zip" \
+            --title "IMTI-GIS Toolkit ${VERSION}" \
+            --notes "${NOTES:-See CHANGELOG.md}"
