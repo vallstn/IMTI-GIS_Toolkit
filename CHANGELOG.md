@@ -2,6 +2,12 @@
 
 All notable changes to the IMTI-GIS Toolkit. Versions follow `metadata.txt`.
 
+## [1.6.8] - 2026-11-30
+- SRTM downloader: optional single mosaic `SRTM_mosaic.vrt` of all downloaded tiles (GDAL BuildVRT, nodata -32768); when built, only the mosaic is loaded into QGIS.
+
+## [1.6.7] - 2026-11-30
+- SRTM downloader: tiles are extracted after download and the `.hgt` rasters (not the `.zip`) are loaded into QGIS, so *Merge* and *Build Virtual Raster* work. New options *Extract tiles* and *Keep the original .zip*; extraction is zip-slip safe and skips auxiliary files.
+
 ## [1.6.6] - 2026-11-29
 - SAGA: a `saga_cmd` already on `PATH` now competes on version with the ones bundled with QGIS, so a stale older SAGA can no longer win.
 

@@ -3,7 +3,7 @@ name=IMTI-GIS Toolkit
 qgisMinimumVersion=3.44
 qgisMaximumVersion=4.99
 description=Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) toolkit combining SRTM DEM, Landsat, Sentinel-1/2, IMD Pune gridded rainfall, and TNWRIMS GeoServer WFS downloaders with HydroRS Sentinel-2 water spread extraction, Strahler stream ordering, Auto-UTM catchment delineation, tank water balance simulation, and an Elevation-Area-Storage hypsometric dock panel.
-version=1.6.6
+version=1.6.8
 author=Vallatharasan Muthu
 email=vallatharasan@gmail.com
 license=GPL-3.0-or-later
@@ -16,7 +16,11 @@ icon=icons/hydro_icon.svg
 experimental=False
 deprecated=False
 supportsQt6=True
-changelog=1.6.6
+changelog=1.6.8
+    * SRTM downloader: optional single mosaic (SRTM_mosaic.vrt) of all downloaded tiles; when built, only the mosaic is loaded into QGIS.
+    1.6.7
+    * SRTM downloader: tiles are extracted after download and the .hgt rasters (not the .zip) are loaded into QGIS, so Merge / Build Virtual Raster work. New options: extract tiles, keep zip.
+    1.6.6
     * SAGA: a saga_cmd already on PATH now competes on version with the bundled ones, so a stale older SAGA on PATH can no longer win.
     1.6.5
     * SAGA: the chosen (newest) SAGA is now the only SAGA on PATH and comes first, fixing batch scripts that ran an older saga_cmd than the one detected.

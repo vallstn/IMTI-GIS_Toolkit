@@ -517,6 +517,10 @@ class BaseDownloaderWindow(QDialog):
         task.canceledByUser.connect(self._on_task_canceled)
         QgsApplication.taskManager().addTask(task)
 
+    def _paths_to_autoload(self, saved_paths: list[str]) -> list[str]:
+        """Which saved files to add to the QGIS project (override per provider)."""
+        return saved_paths
+
     def _on_download_completed(self, saved_paths: list[str]) -> None:
         self.active_download_task = None
         self.btn_search.setEnabled(True)
@@ -531,15 +535,16 @@ class BaseDownloaderWindow(QDialog):
             self.log_console.append(f"  ... and {len(saved_paths) - 30} more file(s).")
 
         if self.chk_load_qgis.isChecked() and self.iface is not None:
-            to_load = saved_paths[: self.MAX_AUTO_LOAD_LAYERS]
-            if len(saved_paths) > self.MAX_AUTO_LOAD_LAYERS:
+            loadable = self._paths_to_autoload(saved_paths)
+            to_load = loadable[: self.MAX_AUTO_LOAD_LAYERS]
+            if len(loadable) > self.MAX_AUTO_LOAD_LAYERS:
                 self.log_console.append(
-                    f"[Note] Auto-loaded first {self.MAX_AUTO_LOAD_LAYERS} of {len(saved_paths)} layers into QGIS map to prevent UI slowdown."
+                    f"[Note] Auto-loaded first {self.MAX_AUTO_LOAD_LAYERS} of {len(loadable)} layers into QGIS map to prevent UI slowdown."
                 )
             for sp in to_load:
                 p = Path(sp)
                 suf = p.suffix.lower()
-                if suf in {".tif", ".tiff", ".hgt"}:
+                if suf in {".tif", ".tiff", ".hgt", ".vrt"}:
                     self.iface.addRasterLayer(str(p), p.stem)
                 elif suf == ".zip":
                     vsi_path = f"/vsizip/{p}"

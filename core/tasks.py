@@ -26,7 +26,9 @@ from .api_clients import (
     SatelliteSceneItem,
     TnwrimsWfsClient,
     UsgsEarthExplorerClient,
+    extract_dem_zip,
 )
+from .gdal_utils import build_vrt_mosaic
 from .logging_utils import log
 
 Params = dict[str, object]
@@ -227,13 +229,43 @@ def _download_each(
 
 
 def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
+    """Download each tile and (by default) unpack it, so QGIS tools get plain .hgt rasters, not .zip files."""
     client = _srtm_client(p)
-    return _download_each(
-        task,
-        items,
-        lambda i, n, it: f"[{i + 1}/{n}] Downloading SRTM tile {it.title}...",
-        lambda it, cb: client.download_tile(it, out_dir, progress_cb=cb, cancel_check=task.isCanceled),
-    )
+    extract = bool(p.get("extract_tiles", True))
+    keep_zip = bool(p.get("keep_zip", True))
+
+    def _fetch(it, cb):
+        zip_path = client.download_tile(it, out_dir, progress_cb=cb, cancel_check=task.isCanceled)
+        if not extract or Path(zip_path).suffix.lower() != ".zip":
+            return [zip_path]
+        try:
+            rasters = extract_dem_zip(zip_path, out_dir, keep_zip=keep_zip)
+        except RuntimeError as exc:
+            task.log(f"[Warning] Could not extract {Path(zip_path).name}: {exc} - keeping the .zip.")
+            return [zip_path]
+        task.log("  -> extracted: " + ", ".join(r.name for r in rasters))
+        return rasters
+
+    saved: list[str] = []
+    total = len(items)
+    for idx, item in enumerate(items):
+        task.raise_if_canceled()
+        task.log(f"[{idx + 1}/{total}] Downloading SRTM tile {item.title}...")
+        saved.extend(str(r) for r in _fetch(item, _overall_progress(task, idx, total)))
+
+    if bool(p.get("build_vrt", True)):
+        rasters = [s for s in saved if Path(s).suffix.lower() in {".hgt", ".tif", ".tiff"}]
+        if len(rasters) >= 2:
+            try:
+                vrt_path = Path(out_dir) / str(p.get("vrt_name", "SRTM_mosaic.vrt"))
+                build_vrt_mosaic(rasters, vrt_path, nodata=-32768)
+                task.log(f"Built mosaic of {len(rasters)} tile(s): {vrt_path.name}")
+                saved.insert(0, str(vrt_path))
+            except Exception as exc:  # noqa: BLE001 - the tiles themselves were downloaded fine
+                task.log(f"[Warning] Could not build the mosaic VRT: {exc}")
+        elif rasters:
+            task.log("Only one raster tile downloaded - no mosaic needed.")
+    return saved
 
 
 def _dl_landsat(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:

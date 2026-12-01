@@ -4,6 +4,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -91,6 +92,55 @@ def _stream_response_to_file(
         raise
 
     return dest_path
+
+
+DEM_MEMBER_SUFFIXES = {".hgt", ".tif", ".tiff"}
+
+
+def extract_dem_zip(zip_path: str | Path, output_dir: str | Path, keep_zip: bool = True) -> list[Path]:
+    """Extract the elevation raster(s) of an SRTM / NASADEM tile archive into ``output_dir``.
+
+    * Only ``.hgt`` / ``.tif`` members are written (auxiliary ``.num`` / ``.swb`` / ``.xml`` files are skipped).
+    * Member names are flattened to their file name, so a malicious archive cannot write outside
+      ``output_dir`` (zip-slip).
+    * The archive is integrity-checked first; with ``keep_zip=False`` it is deleted only after every
+      raster has been extracted successfully.
+
+    Returns the extracted raster paths. Raises ``RuntimeError`` for a corrupt archive or one
+    without any elevation raster.
+    """
+    zip_path = Path(zip_path)
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    extracted: list[Path] = []
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            bad = zf.testzip()
+            if bad:
+                raise RuntimeError(f"Corrupt archive '{zip_path.name}': bad member '{bad}'.")
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                name = Path(info.filename.replace("\\", "/")).name
+                if not name or Path(name).suffix.lower() not in DEM_MEMBER_SUFFIXES:
+                    continue
+                target = out_dir / name
+                tmp = target.with_name(target.name + ".part")
+                with zf.open(info) as src, open(tmp, "wb") as dst:
+                    while True:
+                        chunk = src.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        dst.write(chunk)
+                tmp.replace(target)
+                extracted.append(target)
+    except zipfile.BadZipFile as exc:
+        raise RuntimeError(f"'{zip_path.name}' is not a valid zip archive: {exc}") from exc
+    if not extracted:
+        raise RuntimeError(f"No elevation raster (.hgt/.tif) found inside '{zip_path.name}'.")
+    if not keep_zip:
+        zip_path.unlink(missing_ok=True)
+    return extracted
 
 
 # ==============================================================================
