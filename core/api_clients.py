@@ -1,3 +1,4 @@
+import base64
 import http.cookiejar
 import json
 import re
@@ -38,6 +39,13 @@ class _RedirectPreservingAuthHandler(urllib.request.HTTPRedirectHandler):
             if auth:
                 new_req.add_unredirected_header("Authorization", auth)
         return new_req
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Return 3xx responses as HTTPError so the caller can follow each hop itself."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _stream_response_to_file(
@@ -168,7 +176,10 @@ class NasaEarthdataSrtmClient:
             if resp.status != 200:
                 raise RuntimeError(f"NASA CMR returned HTTP {resp.status}")
         mode = "Bearer Token" if self.bearer_token else f"URS Account ({self.username})"
-        return f"NASA Earthdata CMR reachable; configured with {mode}."
+        return (
+            f"NASA Earthdata CMR reachable; configured with {mode}. "
+            "(The username/password themselves are only verified when a download starts.)"
+        )
 
     def search_tiles(
         self,
@@ -240,17 +251,53 @@ class NasaEarthdataSrtmClient:
             )
         return results
 
-    def _build_opener(self) -> urllib.request.OpenerDirector:
-        cookie_jar = http.cookiejar.CookieJar()
-        handlers: list[urllib.request.BaseHandler] = [
-            urllib.request.HTTPCookieProcessor(cookie_jar),
-            _RedirectPreservingAuthHandler(),
-        ]
-        if self.username and self.password:
-            pwd_mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-            pwd_mgr.add_password(None, "https://urs.earthdata.nasa.gov", self.username, self.password)
-            handlers.append(urllib.request.HTTPBasicAuthHandler(pwd_mgr))
-        return urllib.request.build_opener(*handlers)
+    URS_HOST = "urs.earthdata.nasa.gov"
+    MAX_REDIRECTS = 12
+    USER_AGENT = "QGIS-EO-Downloader/1.1"
+
+    def _open_with_urs(self, url: str, timeout: float = 180.0):
+        """GET ``url`` following redirects manually, the way NASA's own download recipes do.
+
+        * Earthdata Login (URS) gets the Basic credentials **pre-emptively**; every other host gets none.
+          (The previous implementation waited for a 401 challenge and then forwarded the Authorization header
+          to every redirect target, including the pre-signed S3 URL that LP DAAC finally redirects to - S3
+          refuses such requests.)
+        * A Bearer token, if supplied, is sent only on the first request (to the data host).
+        * Cookies are kept across hops (URS sets session cookies).
+        """
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), _NoRedirectHandler())
+        basic = base64.b64encode(f"{self.username}:{self.password}".encode()).decode() if self.username and self.password else ""
+        current = url
+        for hop in range(self.MAX_REDIRECTS):
+            host = (urllib.parse.urlsplit(current).hostname or "").lower()
+            req = urllib.request.Request(current, headers={"User-Agent": self.USER_AGENT})
+            if host == self.URS_HOST and basic:
+                req.add_header("Authorization", f"Basic {basic}")
+            elif hop == 0 and self.bearer_token:
+                req.add_header("Authorization", f"Bearer {self.bearer_token}")
+            try:
+                return opener.open(req, timeout=timeout)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (301, 302, 303, 307, 308):
+                    location = exc.headers.get("Location")
+                    exc.close()
+                    if not location:
+                        raise RuntimeError(f"HTTP {exc.code} from {host} without a Location header.") from exc
+                    current = urllib.parse.urljoin(current, location)
+                    continue
+                if exc.code in (401, 403):
+                    on_urs = host == self.URS_HOST
+                    hint = (
+                        "Earthdata Login rejected the username/password. Check them at "
+                        "https://urs.earthdata.nasa.gov and make sure the application 'LP DAAC Data Pool' "
+                        "is approved in your profile (Applications -> Authorized Apps)."
+                        if on_urs
+                        else f"The data server '{host}' refused the request - authorize 'LP DAAC Data Pool' "
+                        "(and accept the EULA) in your Earthdata profile, or check the Bearer token."
+                    )
+                    raise PermissionError(f"NASA Earthdata authentication failed (HTTP {exc.code} from {host}). {hint}") from exc
+                raise RuntimeError(f"SRTM download HTTP {exc.code} from {host}: {exc.reason}") from exc
+        raise RuntimeError(f"Too many redirects (> {self.MAX_REDIRECTS}) while contacting NASA Earthdata.")
 
     def download_tile(
         self,
@@ -269,35 +316,20 @@ class NasaEarthdataSrtmClient:
         filename = Path(urllib.parse.urlparse(item.download_url).path).name or f"{item.title}.hgt.zip"
         dest_path = Path(output_dir) / filename
 
-        opener = self._build_opener()
-        req = urllib.request.Request(
-            item.download_url,
-            headers={"User-Agent": "QGIS-EO-Downloader/1.1"},
-        )
-        if self.bearer_token:
-            req.add_header("Authorization", f"Bearer {self.bearer_token}")
-
-        try:
-            with opener.open(req, timeout=180.0) as resp:
-                content_type = resp.headers.get("Content-Type", "")
-                if "text/html" in content_type.lower():
-                    raise PermissionError(
-                        "NASA Earthdata returned an HTML login/EULA page instead of DEM data. "
-                        "Verify your Earthdata username/password and ensure 'LP DAAC Data Pool' is authorized in your Earthdata profile."
-                    )
-                return _stream_response_to_file(
-                    resp,
-                    dest_path,
-                    progress_cb=progress_cb,
-                    cancel_check=cancel_check,
-                    label=filename,
-                )
-        except urllib.error.HTTPError as exc:
-            if exc.code in (401, 403):
+        with self._open_with_urs(item.download_url) as resp:
+            content_type = resp.headers.get("Content-Type", "")
+            if "text/html" in content_type.lower():
                 raise PermissionError(
-                    f"NASA Earthdata authentication failed (HTTP {exc.code}). Check credentials and LP DAAC app authorization."
-                ) from exc
-            raise RuntimeError(f"SRTM download HTTP {exc.code}: {exc.reason}") from exc
+                    "NASA Earthdata returned an HTML login/EULA page instead of DEM data. "
+                    "Verify your Earthdata username/password and ensure 'LP DAAC Data Pool' is authorized in your Earthdata profile."
+                )
+            return _stream_response_to_file(
+                resp,
+                dest_path,
+                progress_cb=progress_cb,
+                cancel_check=cancel_check,
+                label=filename,
+            )
 
 
 # ==============================================================================

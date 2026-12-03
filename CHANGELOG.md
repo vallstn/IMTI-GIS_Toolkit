@@ -2,6 +2,9 @@
 
 All notable changes to the IMTI-GIS Toolkit. Versions follow `metadata.txt`.
 
+## [1.6.9] - 2026-12-03
+- SRTM: Earthdata Login handled like NASA's own download recipes: Basic credentials are sent pre-emptively and only to `urs.earthdata.nasa.gov`, redirects are followed manually, and the Authorization header is no longer forwarded to the storage host (pre-signed URLs reject it). 401/403 messages now name the host that refused. *Test Login* states that credentials are only verified when a download starts.
+
 ## [1.6.8] - 2026-11-30
 - SRTM downloader: optional single mosaic `SRTM_mosaic.vrt` of all downloaded tiles (GDAL BuildVRT, nodata -32768); when built, only the mosaic is loaded into QGIS.
 
