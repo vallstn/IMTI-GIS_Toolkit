@@ -3,20 +3,24 @@ name=IMTI-GIS Toolkit
 qgisMinimumVersion=3.44
 qgisMaximumVersion=4.99
 description=Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) toolkit combining SRTM DEM, Landsat, Sentinel-1/2, IMD Pune gridded rainfall, and TNWRIMS GeoServer WFS downloaders with HydroRS Sentinel-2 water spread extraction, Strahler stream ordering, Auto-UTM catchment delineation, tank water balance simulation, and an Elevation-Area-Storage hypsometric dock panel.
-version=1.6.10
+version=1.7.0
 author=Vallatharasan Muthu
 email=vallatharasan@gmail.com
 license=GPL-3.0-or-later
-about=Combines five independent EO/meteorological/TNWRIMS WFS data downloader windows with three HydroRS Processing algorithms (Water Spread & DEM Conditioning, Auto-UTM Catchment Delineation with integrated Strahler Stream Ordering, Tank Monthly Water Balance) and an interactive Elevation-Area-Storage & Hypsometric Curve dock widget.
+about=Combines six independent EO/meteorological/TNWRIMS WFS/SWOT data downloader windows with three HydroRS Processing algorithms (Water Spread & DEM Conditioning, Auto-UTM Catchment Delineation with integrated Strahler Stream Ordering, Tank Monthly Water Balance) and an interactive Elevation-Area-Storage & Hypsometric Curve dock widget.
 tracker=https://github.com/vallstn/IMTI-GIS_Toolkit/issues
 repository=https://github.com/vallstn/IMTI-GIS_Toolkit
-tags=srtm,dem,landsat,sentinel,imd,rainfall,wfs,vector,tnwrims,geoserver,tamilnadu,geotiff,usgs,earthdata,copernicus,download,hydrology,water resources,remote sensing,ndwi,mndwi,watershed,strahler,hypsometric,qt6
+tags=srtm,dem,landsat,sentinel,imd,rainfall,wfs,vector,tnwrims,geoserver,tamilnadu,geotiff,usgs,earthdata,copernicus,download,hydrology,water resources,remote sensing,ndwi,mndwi,watershed,strahler,hypsometric,swot,lake,tank,qt6
 category=Analysis
 icon=icons/hydro_icon.svg
 experimental=False
 deprecated=False
 supportsQt6=True
-changelog=1.6.10
+changelog=1.7.0
+    * NEW SWOT Tank Water Levels window (PO.DAAC): Earthdata login stored in the QGIS auth DB, tank polygon layer (project layer or uploaded file) with selectable tank_id field, download folder and results folder; searches CMR, downloads LakeSP granules, matches them to the tanks with OGR (no geopandas needed) and writes swot_tank_obs.csv + swot_tank_summary.csv, optionally loaded into QGIS.
+    * SRTM downloader: optional clip to the AOI (polygon mask or bounding box) written as SRTM_clip.tif on the original pixel grid and loaded into QGIS.
+    * Stability: the deprecated OGR 'Memory' driver (GDAL 3.11+) is replaced by a MEM/Memory helper, GDAL/OGR/OSR exception mode is scoped for all three modules, QgsCoordinateTransform uses a transform context, and a real-QGIS integration check (tests/qgis_integration_check.py) now passes on QGIS 3.44 (Qt5) and QGIS 4.4 (Qt6).
+    1.6.10
     * Landsat & Sentinel ARD preprocessing: automatic extraction, physical radiometric scaling (Landsat C2 SR/TOA reflectance & Surface/Brightness Temp °C; Sentinel-2 10m BOA/TOA with PB 04.00+ offset; Sentinel-1 GRD sigma0 dB with optional 3x3 Lee speckle filter & TPS UTM geocoding), QA_PIXEL / SCL cloud & shadow masking, AOI clipping, multi-band VRT stacks, and companion QGIS .qml styles for immediate visualization and HydroRS use.
     1.6.9
     * SRTM: Earthdata Login is now handled like NASA's own download recipes (pre-emptive Basic auth only on urs.earthdata.nasa.gov, redirects followed manually, Authorization no longer forwarded to the storage host); clearer 401/403 messages naming the host. Test Login states that credentials are only verified at download time.

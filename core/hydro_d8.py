@@ -126,7 +126,7 @@ def compute_flow_accumulation(fdir: np.ndarray, valid_mask: np.ndarray) -> np.nd
         np.add.at(in_degree, (nr[v], nc[v]), 1)
 
     src_r, src_c = np.nonzero(valid_mask & (in_degree == 0))
-    queue = deque(zip(src_r.tolist(), src_c.tolist()))
+    queue = deque(zip(src_r.tolist(), src_c.tolist(), strict=True))
 
     while queue:
         r, c = queue.popleft()

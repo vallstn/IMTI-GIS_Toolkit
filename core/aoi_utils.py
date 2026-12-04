@@ -72,7 +72,7 @@ def extract_aoi_extent(
     src_crs = layer.crs()
     dst_crs = QgsCoordinateReferenceSystem("EPSG:4326")
     if src_crs.isValid() and src_crs != dst_crs:
-        xform = QgsCoordinateTransform(src_crs, dst_crs, QgsProject.instance())
+        xform = QgsCoordinateTransform(src_crs, dst_crs, QgsProject.instance().transformContext())
         combined.transform(xform)
 
     rect = combined.boundingBox()

@@ -54,7 +54,7 @@ class SrtmDownloaderWindow(BaseDownloaderWindow):
         form.addRow("", self.chk_keep_zip)
 
         self.chk_vrt = QCheckBox(
-            "Build one mosaic (SRTM_mosaic.vrt) of all downloaded tiles and load only the mosaic", self.params_box
+            "Build one mosaic (SRTM_mosaic.vrt) of all downloaded tiles", self.params_box
         )
         self.chk_vrt.setChecked(self.settings.value("eo_downloader/srtm_build_vrt", True, type=bool))
         self.chk_vrt.setToolTip(
@@ -65,12 +65,30 @@ class SrtmDownloaderWindow(BaseDownloaderWindow):
         self.chk_vrt.setEnabled(self.chk_extract.isChecked())
         form.addRow("", self.chk_vrt)
 
+        self.chk_clip = QCheckBox("Clip the DEM to the AOI and load the clipped DEM (SRTM_clip.tif)", self.params_box)
+        self.chk_clip.setChecked(self.settings.value("eo_downloader/srtm_clip", True, type=bool))
+        self.chk_clip.setToolTip("Needs 'Extract tiles'. Output keeps the original SRTM pixel grid; GeoTIFF, DEFLATE-compressed.")
+        self.chk_extract.toggled.connect(self.chk_clip.setEnabled)
+        self.chk_clip.setEnabled(self.chk_extract.isChecked())
+        form.addRow("", self.chk_clip)
+        self.chk_clip_polygon = QCheckBox("Mask cells outside the AOI polygon (untick = rectangular crop to its extent)", self.params_box)
+        self.chk_clip_polygon.setChecked(self.settings.value("eo_downloader/srtm_clip_polygon", True, type=bool))
+        self.chk_clip.toggled.connect(self.chk_clip_polygon.setEnabled)
+        self.chk_clip_polygon.setEnabled(self.chk_extract.isChecked() and self.chk_clip.isChecked())
+        self.chk_extract.toggled.connect(lambda on: self.chk_clip_polygon.setEnabled(on and self.chk_clip.isChecked()))
+        form.addRow("", self.chk_clip_polygon)
+
     def _save_provider_settings(self) -> None:
         self.settings.setValue("eo_downloader/srtm_extract", self.chk_extract.isChecked())
         self.settings.setValue("eo_downloader/srtm_keep_zip", self.chk_keep_zip.isChecked())
         self.settings.setValue("eo_downloader/srtm_build_vrt", self.chk_vrt.isChecked())
+        self.settings.setValue("eo_downloader/srtm_clip", self.chk_clip.isChecked())
+        self.settings.setValue("eo_downloader/srtm_clip_polygon", self.chk_clip_polygon.isChecked())
 
     def _paths_to_autoload(self, saved_paths: list[str]) -> list[str]:
+        clipped = [p for p in saved_paths if p.lower().endswith("_clip.tif")]
+        if clipped:
+            return clipped
         vrts = [p for p in saved_paths if p.lower().endswith(".vrt")]
         return vrts or saved_paths
 
@@ -94,6 +112,8 @@ class SrtmDownloaderWindow(BaseDownloaderWindow):
             "extract_tiles": self.chk_extract.isChecked(),
             "keep_zip": self.chk_keep_zip.isChecked(),
             "build_vrt": self.chk_extract.isChecked() and self.chk_vrt.isChecked(),
+            "clip_to_aoi": self.chk_extract.isChecked() and self.chk_clip.isChecked(),
+            "clip_mask_polygon": self.chk_clip_polygon.isChecked(),
         }
 
     def _collect_search_params(self, aoi: AoiExtent) -> dict[str, object]:

@@ -20,6 +20,7 @@ from qgis.core import (
 )
 
 from ..styles import attach_qml_style
+from ..core.gdal_utils import ogr_memory_driver
 from .base import HydroAlgorithmBase
 
 
@@ -330,7 +331,7 @@ class HydroWaterSpreadAndTerrainAlgorithm(HydroAlgorithmBase):
         mask_band = mask_ds.GetRasterBand(1)
         mask_band.WriteArray(water_bool.astype(np.uint8))
 
-        ogr_drv = ogr.GetDriverByName("Memory")
+        ogr_drv = ogr_memory_driver()
         ogr_ds = ogr_drv.CreateDataSource("water_polys")
         srs = osr.SpatialReference()
         srs.ImportFromWkt(ref_ds.GetProjection())

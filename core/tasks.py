@@ -28,7 +28,7 @@ from .api_clients import (
     UsgsEarthExplorerClient,
     extract_dem_zip,
 )
-from .gdal_utils import build_vrt_mosaic
+from .gdal_utils import build_vrt_mosaic, clip_raster_to_aoi
 from .landsat_preprocess import preprocess_landsat_scene
 from .logging_utils import log
 from .sentinel_preprocess import preprocess_sentinel_product
@@ -251,6 +251,40 @@ def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
                 task.log(f"[Warning] Could not build the mosaic VRT: {exc}")
         elif rasters:
             task.log("Only one raster tile downloaded - no mosaic needed.")
+
+    if bool(p.get("clip_to_aoi", False)):
+        aoi = p.get("aoi") if isinstance(p.get("aoi"), AoiExtent) else None
+        rasters = [s for s in saved if Path(s).suffix.lower() in {".hgt", ".tif", ".tiff"}]
+        vrts = [s for s in saved if s.lower().endswith(".vrt")]
+        if aoi is None:
+            task.log("[Warning] Clip requested but no AOI is available - skipped.")
+        elif not rasters:
+            task.log("[Warning] Clip requested but no extracted rasters exist (enable 'Extract tiles') - skipped.")
+        else:
+            temp_vrt = None
+            try:
+                task.raise_if_canceled()
+                if vrts:
+                    source = vrts[0]
+                elif len(rasters) == 1:
+                    source = rasters[0]
+                else:
+                    temp_vrt = str(Path(out_dir) / "_clip_source.vrt")
+                    build_vrt_mosaic(rasters, temp_vrt, nodata=-32768)
+                    source = temp_vrt
+                clip_path = Path(out_dir) / str(p.get("clip_name", "SRTM_clip.tif"))
+                use_polygon = bool(p.get("clip_mask_polygon", True))
+                task.log(f"Clipping DEM to AOI '{aoi.source_label}' ({'polygon mask' if use_polygon else 'bounding box'})...")
+                clip_raster_to_aoi(source, clip_path, aoi.exact_wkt_polygon or aoi.wkt_polygon, cutline=use_polygon)
+                task.log(f"Clipped DEM written: {clip_path.name}")
+                saved.insert(0, str(clip_path))
+            except _Canceled:
+                raise
+            except Exception as exc:  # noqa: BLE001 - tiles / mosaic are already on disk
+                task.log(f"[Warning] Could not clip the DEM to the AOI: {exc}")
+            finally:
+                if temp_vrt:
+                    Path(temp_vrt).unlink(missing_ok=True)
     return saved
 
 

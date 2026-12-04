@@ -36,7 +36,7 @@ from qgis.core import (
 from qgis.gui import QgsMapLayerComboBox
 
 from ..core.compat import is_cpp_alive
-from ..core.gdal_utils import gdal_exceptions
+from ..core.gdal_utils import gdal_exceptions, ogr_memory_driver
 
 
 def compute_elevation_area_storage(
@@ -107,7 +107,7 @@ def _compute_elevation_area_storage(dem_path, polygon_geom, polygon_crs, step_m,
     mask_ds.SetGeoTransform(sub_gt)
     mask_ds.SetProjection(ds.GetProjection())
 
-    ogr_drv = ogr.GetDriverByName("Memory")
+    ogr_drv = ogr_memory_driver()
     ogr_ds = ogr_drv.CreateDataSource("poly")
     ogr_lyr = ogr_ds.CreateLayer("poly", srs=dem_srs, geom_type=ogr.wkbMultiPolygon)
     ogr_feat = ogr.Feature(ogr_lyr.GetLayerDefn())

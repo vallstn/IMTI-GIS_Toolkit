@@ -932,7 +932,7 @@ class UsgsEarthExplorerClient:
                             "Verify your EarthExplorer username & password."
                         )
 
-                    def _band_cb(pct: float, msg: str, b_idx: int = idx) -> None:
+                    def _band_cb(pct: float, msg: str, b_idx: int = idx, fname: str = fname) -> None:
                         if progress_cb:
                             overall = ((b_idx + pct / 100.0) / total_files) * 100.0
                             progress_cb(overall, f"[{b_idx + 1}/{total_files}] {fname}")
@@ -1587,7 +1587,9 @@ class ImdRainfallClient:
         mask_band = mask_ds.GetRasterBand(1)
         mask_band.Fill(0)
 
-        vec_drv = ogr.GetDriverByName("Memory")
+        from .gdal_utils import ogr_memory_driver
+
+        vec_drv = ogr_memory_driver()
         vec_ds = vec_drv.CreateDataSource("aoi_mem")
         lyr = vec_ds.CreateLayer("aoi", srs, ogr.wkbPolygon)
         feat = ogr.Feature(lyr.GetLayerDefn())
@@ -2334,7 +2336,7 @@ class TnwrimsWfsClient:
                 collected: list[dict[str, object]] = []
                 for quad in quadrants:
                     if cancel_check and cancel_check():
-                        raise InterruptedError("WFS download canceled by user.")
+                        raise InterruptedError("WFS download canceled by user.") from None
                     collected.extend(
                         self._fetch_wfs_features_resilient(
                             layer_name=layer_name,

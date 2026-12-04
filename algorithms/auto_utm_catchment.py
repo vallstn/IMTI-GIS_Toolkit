@@ -37,6 +37,7 @@ from qgis import processing
 from ..core import hydro_d8 as d8
 from ..core import saga_bridge
 from ..styles import attach_qml_style
+from ..core.gdal_utils import ogr_memory_driver
 from .base import HydroAlgorithmBase
 
 
@@ -689,7 +690,7 @@ class HydroAutoUtmCatchmentAlgorithm(HydroAlgorithmBase):
         snap_rad_rows = int(math.ceil(snap_dist_m / max(1e-6, abs(gt[5]))))
 
         mem_drv = gdal.GetDriverByName("MEM")
-        ogr_drv = ogr.GetDriverByName("Memory")
+        ogr_drv = ogr_memory_driver()
         srs = osr.SpatialReference()
         srs.ImportFromWkt(ds.GetProjection())
 

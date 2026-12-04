@@ -1,6 +1,6 @@
-# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.6.10)
+# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.7.0)
 
-Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) compatible (`>= 3.44`) and QGIS 4 (`<= 4.99`) plugin combining **five Earth Observation, meteorological, and TNWRIMS WFS data downloader windows**, **three HydroRS hydrological & remote sensing Processing algorithms**, and an **interactive Elevation-Area-Storage & Hypsometric Curve dock panel**:
+Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) compatible (`>= 3.44`) and QGIS 4 (`<= 4.99`) plugin combining **six Earth Observation, meteorological, TNWRIMS WFS and SWOT data downloader windows**, **three HydroRS hydrological & remote sensing Processing algorithms**, and an **interactive Elevation-Area-Storage & Hypsometric Curve dock panel**:
 
 ## Part I — Data Acquisition Windows (`Plugins -> IMTI-GIS Toolkit`)
 1. **SRTM DEM Downloader (NASA Earthdata Search)** — Searches NASA CMR (`SRTMGL1 v003` / `NASADEM_HGT v001`) and downloads 30 m `.hgt.zip` tiles via Earthdata Login / Bearer Token.
@@ -8,6 +8,10 @@ Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) compatible (`>= 3.44`) and QGIS 4 (
 3. **Sentinel-1 & Sentinel-2 Downloader (Copernicus Data Space Ecosystem)** — Authenticates via CDSE Keycloak OAuth2, searches OData catalogues for `SENTINEL-1` and `SENTINEL-2`, and downloads `.SAFE.zip` products.
 4. **IMD Gridded Daily Rainfall Downloader -> Daily GeoTIFFs (IMD Pune)** — Open-access downloader for IMD Pune CMPG daily gridded rainfall (`0.25° × 0.25°` and `1.0° × 1.0°`, 1901–present) exporting individual daily `EPSG:4326` GeoTIFFs (`.tif`) and an AOI summary CSV.
 5. **Tamil Nadu WFS Vector Layers Downloader (TNWRIMS GeoServer)** — Open-access WFS client pre-configured for `https://tnwrims.tn.gov.in/geoserver/tamilnadu/wfs` with live keyword search, server-side `BBOX` spatial filtering, recursive quadtree topology recovery, polygon clipping, and `.gpkg`/`.shp`/`.geojson` export.
+
+6. **SWOT Tank Water Levels (PO.DAAC)** — enter your Earthdata login (kept in the QGIS authentication database), pick a tank polygon layer from the project or upload a file, choose the **tank id** field, a **download folder** for the LakeSP granules and a **results folder**. *Download granules* searches CMR over the tank extent and downloads `SWOT_L2_HR_LakeSP_obs_D` / `_unassigned_D` shapefile archives; *Extract & match to tanks* keeps good-quality observations that fall on the tanks (buffer, share-inside, quality, partial, dark-water and height-uncertainty filters) and writes `swot_tank_obs.csv` (`tank_id, date, wse_m, wse_u_m, area_ha, quality, partial, dark_frac, inside, source, granule`) plus `swot_tank_summary.csv`. SWOT only resolves water bodies of roughly 6 ha or more; heights are metres above the EGM2008 geoid. This replaces the stand-alone `swot_download.py` script and needs neither `earthaccess` nor `geopandas`.
+
+SRTM downloader extras: *Extract tiles* (loads `.hgt`, not `.zip`), *Mosaic* (`SRTM_mosaic.vrt`) and *Clip to AOI* (`SRTM_clip.tif`, polygon mask or bounding box, original pixel grid, DEFLATE) - when a clip exists only the clipped DEM is loaded into QGIS.
 
 ## Part II — HydroRS Hydrology & Remote Sensing Tools (`Processing Toolbox -> HydroRS Water & Terrain`)
 6. **Sentinel-2 Water Spread & DEM Hydrological Conditioning** (`hydrors:water_spread_terrain`) — NDWI/MNDWI surface water extraction with Priority-Flood DEM depression filling and terrain shadow filtering.
@@ -31,7 +35,12 @@ Compatibility is handled **with the PyQGIS API**, not with Qt5/Qt6 imports or `t
 * `tests/pyqgis_compat_scan.py` is a static scanner for removed / deprecated PyQGIS and Qt spellings
   (`python tests/pyqgis_compat_scan.py .`); the unit-test suite runs it so regressions fail CI.
 
-## Architecture (v1.6.10)
+## Testing
+
+* `python -m unittest discover -s tests` - pure-Python / GDAL unit tests (QGIS is stubbed; GDAL-dependent tests are skipped when `osgeo` is missing).
+* `python tests/qgis_integration_check.py` - runs inside a **real QGIS** (headless, set `QT_QPA_PLATFORM=offscreen`): imports, plugin menu/unload, every window, the Processing provider and algorithms, the SWOT and SRTM workflows (network mocked), the dock and the auth-DB credential store. Verified 50/50 on QGIS 3.44.7 (Qt 5.15) and QGIS 4.4.0 (Qt 6.11).
+
+## Architecture (v1.7.0)
 
 ```
 plugin.py                 menu / toolbar / lifecycle (data-driven action tables)
@@ -40,6 +49,8 @@ algorithms/base.py        HydroAlgorithmBase (tr, group, scoped GDAL exceptions)
 algorithms/*.py           the three Processing algorithms (implement _process)
 core/compat.py            PyQGIS version / enum / environment check
 core/credentials.py       QGIS auth-DB secret storage (+ legacy plain-text migration)
+core/swot.py              SWOT CMR client + OGR matching of lakes to tanks
+core/swot_tasks.py        SWOT download / processing QgsTasks
 core/tasks.py             QgsTask wrappers + per-provider handler registries
 core/api_clients.py       HTTP clients for NASA / USGS / Copernicus / IMD / TNWRIMS
 core/hydro_d8.py          pure-NumPy D8 flow direction / accumulation / watershed / Strahler

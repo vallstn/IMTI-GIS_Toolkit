@@ -14,6 +14,8 @@ def _load_gdal_utils_with_fake_gdal():
     fake_gdal.GetUseExceptions.return_value = False
     osgeo = types.ModuleType("osgeo")
     osgeo.gdal = fake_gdal
+    osgeo.ogr = MagicMock(name="ogr")
+    osgeo.osr = MagicMock(name="osr")
     saved = sys.modules.get("osgeo")
     sys.modules["osgeo"] = osgeo
     try:

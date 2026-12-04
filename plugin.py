@@ -17,6 +17,7 @@ from .ui.imd_window import ImdRainfallWindow
 from .ui.landsat_window import LandsatDownloaderWindow
 from .ui.sentinel_window import SentinelDownloaderWindow
 from .ui.srtm_window import SrtmDownloaderWindow
+from .ui.swot_window import SwotWindow
 from .ui.wfs_window import TnwrimsWfsWindow
 from .widgets.hypsometric_dock import HydroHypsometricDockWidget
 
@@ -29,6 +30,7 @@ _DOWNLOADERS = (
     ("sentinel_win", SentinelDownloaderWindow, "3. Sentinel-1 & 2 Downloader (Copernicus Data Space)", "theme:/mActionAddWcsLayer.svg"),
     ("imd_win", ImdRainfallWindow, "4. IMD Gridded Rainfall Downloader -> Daily GeoTIFFs", "file:rainfall_icon.svg"),
     ("wfs_win", TnwrimsWfsWindow, "5. Tamil Nadu WFS Vector Layers Downloader (TNWRIMS)", "theme:/mActionAddWfsLayer.svg"),
+    ("swot_win", SwotWindow, "10. SWOT Tank Water Levels (PO.DAAC lake observations)", "theme:/mActionAddDelimitedTextLayer.svg"),
 )
 
 _PROCESSING_ACTIONS = (

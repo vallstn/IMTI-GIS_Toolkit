@@ -28,7 +28,7 @@ import numpy as np
 from osgeo import gdal, ogr, osr
 
 from .aoi_utils import AoiExtent
-from .gdal_utils import gdal_exceptions
+from .gdal_utils import gdal_exceptions, ogr_memory_driver
 
 ProgressCallback = Callable[[float, str], None]
 CancelCheck = Callable[[], bool]
@@ -213,7 +213,7 @@ def _compute_s2_target_grid(
     mask_ds.SetProjection(ref_ds.GetProjection())
     mask_ds.GetRasterBand(1).Fill(0)
 
-    vec_drv = ogr.GetDriverByName("Memory")
+    vec_drv = ogr_memory_driver()
     vec_ds = vec_drv.CreateDataSource("aoi_cut")
     lyr = vec_ds.CreateLayer("aoi", dst_srs, ogr.wkbPolygon)
     feat = ogr.Feature(lyr.GetLayerDefn())
