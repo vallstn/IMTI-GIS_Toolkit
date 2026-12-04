@@ -1377,6 +1377,7 @@ class HydroAutoUtmCatchmentAlgorithm(HydroAlgorithmBase):
 
         source_mode = self.parameterAsEnum(parameters, self.OUTLET_SOURCE_MODE, context)
         engine = self.parameterAsEnum(parameters, self.ENGINE, context)
+        self._effective_engine = engine
         target_crs = self.parameterAsCrs(parameters, self.TARGET_UTM_CRS, context)
         snap_dist_m = self.parameterAsDouble(parameters, self.SNAP_DISTANCE_M, context)
 

@@ -1,4 +1,5 @@
-from qgis.PyQt.QtWidgets import QComboBox, QFormLayout, QLabel, QLineEdit
+from pathlib import Path
+from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QLineEdit
 
 from ..core.aoi_utils import AoiExtent
 from .base_window import BaseDownloaderWindow
@@ -9,7 +10,8 @@ class LandsatDownloaderWindow(BaseDownloaderWindow):
 
     PROVIDER_KEY = "Landsat"
     WINDOW_TITLE = "Landsat Imagery Downloader (USGS EarthExplorer)"
-    SHOW_TEMPORAL_AND_CLOUD = True
+    SHOW_TEMPORAL_FILTERS = True
+    SHOW_CLOUD_FILTER = True
 
     def _build_credentials_ui(self, form: QFormLayout) -> None:
         self.usgs_auth_mode_combo = QComboBox(self.cred_box)
@@ -94,12 +96,48 @@ class LandsatDownloaderWindow(BaseDownloaderWindow):
             self.landsat_dl_mode_combo.setCurrentIndex(dl_idx)
         form.addRow("Download Format:", self.landsat_dl_mode_combo)
 
+        self.chk_preprocess = QCheckBox(
+            "Prepare Analysis-Ready Data (extract, scale to SR/TOA/°C, mask clouds, build RGB stack)",
+            self.params_box,
+        )
+        self.chk_preprocess.setChecked(self.settings.value("eo_downloader/landsat_preprocess", True, type=bool))
+        form.addRow("ARD Preprocessing:", self.chk_preprocess)
+
+        self.chk_clip_aoi = QCheckBox("Clip preprocessed bands to AOI boundary", self.params_box)
+        self.chk_clip_aoi.setChecked(self.settings.value("eo_downloader/landsat_clip_aoi", True, type=bool))
+        form.addRow("", self.chk_clip_aoi)
+
+        self.chk_mask_clouds = QCheckBox("Mask clouds, cloud shadows & cirrus to NoData (QA_PIXEL)", self.params_box)
+        self.chk_mask_clouds.setChecked(self.settings.value("eo_downloader/landsat_mask_clouds", True, type=bool))
+        form.addRow("", self.chk_mask_clouds)
+
+        self.chk_keep_raw = QCheckBox("Keep original downloaded .tar / raw files", self.params_box)
+        self.chk_keep_raw.setChecked(self.settings.value("eo_downloader/landsat_keep_raw", True, type=bool))
+        form.addRow("", self.chk_keep_raw)
+
+        for child in (self.chk_clip_aoi, self.chk_mask_clouds, self.chk_keep_raw):
+            self.chk_preprocess.toggled.connect(child.setEnabled)
+            child.setEnabled(self.chk_preprocess.isChecked())
+
     def _save_provider_settings(self) -> None:
         self.settings.setValue("eo_downloader/usgs_auth_mode", self.usgs_auth_mode_combo.currentData())
         self.settings.setValue(
             "eo_downloader/landsat_download_mode",
             self.landsat_dl_mode_combo.currentData(),
         )
+        self.settings.setValue("eo_downloader/landsat_preprocess", self.chk_preprocess.isChecked())
+        self.settings.setValue("eo_downloader/landsat_clip_aoi", self.chk_clip_aoi.isChecked())
+        self.settings.setValue("eo_downloader/landsat_mask_clouds", self.chk_mask_clouds.isChecked())
+        self.settings.setValue("eo_downloader/landsat_keep_raw", self.chk_keep_raw.isChecked())
+
+    def _paths_to_autoload(self, saved_paths: list[str]) -> list[str]:
+        if not self.chk_preprocess.isChecked():
+            return saved_paths
+        preferred = [
+            p for p in saved_paths
+            if p.lower().endswith(".vrt") or Path(p).name.endswith("_Celsius.tif")
+        ]
+        return preferred or saved_paths
 
     def _secret_values(self) -> dict[str, str]:
         return {
@@ -118,11 +156,21 @@ class LandsatDownloaderWindow(BaseDownloaderWindow):
             if hasattr(self, "landsat_dl_mode_combo")
             else "bundle_with_fallback"
         )
+        try:
+            aoi = self._resolve_aoi()
+        except Exception:
+            aoi = getattr(self, "_last_search_aoi", None)
+
         return {
             "username": user,
             "secret": secret,
             "auth_mode": mode,
             "download_mode": dl_mode,
+            "preprocess_ard": self.chk_preprocess.isChecked(),
+            "clip_to_aoi": self.chk_preprocess.isChecked() and self.chk_clip_aoi.isChecked(),
+            "mask_clouds": self.chk_mask_clouds.isChecked(),
+            "keep_raw": self.chk_keep_raw.isChecked(),
+            "aoi": aoi,
         }
 
     def _collect_search_params(self, aoi: AoiExtent) -> dict[str, object]:

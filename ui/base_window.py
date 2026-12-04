@@ -62,10 +62,10 @@ class BaseDownloaderWindow(QDialog):
         self.active_search_task: CatalogSearchTask | None = None
         self.active_download_task: BatchDownloadTask | None = None
         self.active_auth_task: AuthTestTask | None = None
+        self._last_search_aoi: AoiExtent | None = None
 
         self.main_layout = QVBoxLayout(self)
 
-        # Secrets live in the QGIS authentication database, never in QgsSettings.
         self.secrets = SecretStore(self.PROVIDER_KEY, self.settings)
         self._saved_secrets: dict[str, str] = {}
         if self.REQUIRES_LOGIN:
@@ -182,7 +182,6 @@ class BaseDownloaderWindow(QDialog):
         search_bar.addWidget(self.count_label)
         self.main_layout.addLayout(search_bar)
 
-        # Optional live search / filter bar for layer panels (e.g., WFS Capabilities list)
         self.table_filter_edit: QLineEdit | None = None
         if self.ENABLE_TABLE_FILTER:
             filter_bar = QHBoxLayout()
@@ -214,7 +213,7 @@ class BaseDownloaderWindow(QDialog):
         # 5. Download Action Bar + Progress + Log
         dl_bar = QHBoxLayout()
         self.chk_load_qgis = QCheckBox(self.LOAD_QGIS_CHECKBOX_TEXT, self)
-        self.chk_load_qgis.setChecked(self.PROVIDER_KEY in {"SRTM", "IMD", "WFS"})
+        self.chk_load_qgis.setChecked(self.PROVIDER_KEY in {"SRTM", "Landsat", "Sentinel", "IMD", "WFS"})
 
         self.btn_download = QPushButton(self.DOWNLOAD_BUTTON_TEXT, self)
         self.btn_download.setEnabled(False)
@@ -357,6 +356,7 @@ class BaseDownloaderWindow(QDialog):
 
         try:
             aoi = self._resolve_aoi()
+            self._last_search_aoi = aoi
             self._save_common_settings()
             params = self._collect_search_params(aoi)
         except Exception as exc:
@@ -496,6 +496,8 @@ class BaseDownloaderWindow(QDialog):
         try:
             self._save_common_settings()
             auth_params = self._collect_auth_params()
+            if auth_params.get("clip_to_aoi") and auth_params.get("aoi") is None:
+                auth_params["aoi"] = self._resolve_aoi()
         except Exception as exc:
             QMessageBox.warning(self, "Invalid Parameters", str(exc))
             return
@@ -546,7 +548,7 @@ class BaseDownloaderWindow(QDialog):
                 suf = p.suffix.lower()
                 if suf in {".tif", ".tiff", ".hgt", ".vrt"}:
                     self.iface.addRasterLayer(str(p), p.stem)
-                elif suf == ".zip":
+                elif suf == ".zip" and not p.name.upper().endswith(".SAFE.ZIP"):
                     vsi_path = f"/vsizip/{p}"
                     self.iface.addRasterLayer(vsi_path, p.stem)
                 elif suf in {".gpkg", ".shp", ".geojson", ".json"}:

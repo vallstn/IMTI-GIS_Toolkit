@@ -1,4 +1,4 @@
-# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.6.6)
+# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.6.10)
 
 Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) compatible (`>= 3.44`) and QGIS 4 (`<= 4.99`) plugin combining **five Earth Observation, meteorological, and TNWRIMS WFS data downloader windows**, **three HydroRS hydrological & remote sensing Processing algorithms**, and an **interactive Elevation-Area-Storage & Hypsometric Curve dock panel**:
 
@@ -31,7 +31,7 @@ Compatibility is handled **with the PyQGIS API**, not with Qt5/Qt6 imports or `t
 * `tests/pyqgis_compat_scan.py` is a static scanner for removed / deprecated PyQGIS and Qt spellings
   (`python tests/pyqgis_compat_scan.py .`); the unit-test suite runs it so regressions fail CI.
 
-## Architecture (v1.6.6)
+## Architecture (v1.6.10)
 
 ```
 plugin.py                 menu / toolbar / lifecycle (data-driven action tables)

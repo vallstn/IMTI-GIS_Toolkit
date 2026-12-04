@@ -29,7 +29,9 @@ from .api_clients import (
     extract_dem_zip,
 )
 from .gdal_utils import build_vrt_mosaic
+from .landsat_preprocess import preprocess_landsat_scene
 from .logging_utils import log
+from .sentinel_preprocess import preprocess_sentinel_product
 
 Params = dict[str, object]
 
@@ -212,22 +214,6 @@ def _overall_progress(task: BaseTask, idx: int, total: int) -> Callable[[float, 
     return _cb
 
 
-def _download_each(
-    task: BaseTask,
-    items: list[SatelliteSceneItem],
-    announce: Callable[[int, int, SatelliteSceneItem], str],
-    fetch: Callable[[SatelliteSceneItem, Callable[[float, str], None]], object],
-) -> list[str]:
-    """Generic sequential download loop with cancel check, logging and progress."""
-    saved: list[str] = []
-    total = len(items)
-    for idx, item in enumerate(items):
-        task.raise_if_canceled()
-        task.log(announce(idx, total, item))
-        saved.append(str(fetch(item, _overall_progress(task, idx, total))))
-    return saved
-
-
 def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
     """Download each tile and (by default) unpack it, so QGIS tools get plain .hgt rasters, not .zip files."""
     client = _srtm_client(p)
@@ -271,16 +257,51 @@ def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
 def _dl_landsat(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
     client = _usgs_client(p)
     mode = str(p.get("download_mode", "bundle_with_fallback"))
+    do_ard = bool(p.get("preprocess_ard", True))
+    clip_aoi = bool(p.get("clip_to_aoi", True))
+    mask_clouds = bool(p.get("mask_clouds", True))
+    keep_raw = bool(p.get("keep_raw", True))
+    aoi = p.get("aoi") if isinstance(p.get("aoi"), AoiExtent) else None
+
+    saved: list[str] = []
+    total = len(items)
     try:
         client.login()
-        return _download_each(
-            task,
-            items,
-            lambda i, n, it: f"[{i + 1}/{n}] Downloading Landsat {it.title}...",
-            lambda it, cb: client.download_scene(
-                it, out_dir, progress_cb=cb, cancel_check=task.isCanceled, download_mode=mode
-            ),
-        )
+        for idx, item in enumerate(items):
+            task.raise_if_canceled()
+            task.log(f"[{idx + 1}/{total}] Downloading Landsat {item.title}...")
+
+            def _dl_cb(pct: float, _msg: str, i: int = idx) -> None:
+                weight = 0.6 if do_ard else 1.0
+                task.setProgress(((i + (pct / 100.0) * weight) / total) * 100.0)
+
+            raw_path = client.download_scene(
+                item, out_dir, progress_cb=_dl_cb, cancel_check=task.isCanceled, download_mode=mode
+            )
+            if not do_ard:
+                saved.append(str(raw_path))
+                continue
+
+            task.raise_if_canceled()
+            task.log(f"[{idx + 1}/{total}] Preparing Landsat ARD (scale/mask/stack) for {item.title}...")
+
+            def _ard_cb(pct: float, msg: str, i: int = idx) -> None:
+                task.setProgress(((i + 0.6 + (pct / 100.0) * 0.4) / total) * 100.0)
+
+            ard_paths = preprocess_landsat_scene(
+                downloaded_path=raw_path,
+                output_dir=out_dir,
+                scene_title=item.title,
+                aoi=aoi,
+                clip_to_aoi=clip_aoi,
+                mask_clouds=mask_clouds,
+                keep_raw=keep_raw,
+                progress_cb=_ard_cb,
+                cancel_check=task.isCanceled,
+            )
+            task.log(f"  -> ARD stack: {ard_paths[0].name} ({len(ard_paths)} file(s))")
+            saved.extend(str(ap) for ap in ard_paths)
+        return saved
     finally:
         client.logout()
 
@@ -288,12 +309,52 @@ def _dl_landsat(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
 def _dl_sentinel(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
     client = _cdse_client(p)
     client.authenticate()
-    return _download_each(
-        task,
-        items,
-        lambda i, n, it: f"[{i + 1}/{n}] Downloading {it.platform} {it.title}...",
-        lambda it, cb: client.download_product(it, out_dir, progress_cb=cb, cancel_check=task.isCanceled),
-    )
+
+    do_ard = bool(p.get("preprocess_ard", True))
+    clip_aoi = bool(p.get("clip_to_aoi", True))
+    mask_clouds = bool(p.get("mask_clouds", True))
+    speckle = bool(p.get("speckle_filter", False))
+    keep_zip = bool(p.get("keep_zip", True))
+    aoi = p.get("aoi") if isinstance(p.get("aoi"), AoiExtent) else None
+
+    saved: list[str] = []
+    total = len(items)
+    for idx, item in enumerate(items):
+        task.raise_if_canceled()
+        task.log(f"[{idx + 1}/{total}] Downloading {item.platform} {item.title}...")
+
+        def _dl_cb(pct: float, _msg: str, i: int = idx) -> None:
+            weight = 0.6 if do_ard else 1.0
+            task.setProgress(((i + (pct / 100.0) * weight) / total) * 100.0)
+
+        zip_path = client.download_product(
+            item, out_dir, progress_cb=_dl_cb, cancel_check=task.isCanceled
+        )
+        if not do_ard:
+            saved.append(str(zip_path))
+            continue
+
+        task.raise_if_canceled()
+        task.log(f"[{idx + 1}/{total}] Preparing {item.platform} ARD for {item.title}...")
+
+        def _ard_cb(pct: float, _msg: str, i: int = idx) -> None:
+            task.setProgress(((i + 0.6 + (pct / 100.0) * 0.4) / total) * 100.0)
+
+        ard_paths = preprocess_sentinel_product(
+            downloaded_path=zip_path,
+            output_dir=out_dir,
+            product_title=item.title,
+            aoi=aoi,
+            clip_to_aoi=clip_aoi,
+            mask_clouds=mask_clouds,
+            speckle_filter=speckle,
+            keep_zip=keep_zip,
+            progress_cb=_ard_cb,
+            cancel_check=task.isCanceled,
+        )
+        task.log(f"  -> ARD stack: {ard_paths[0].name} ({len(ard_paths)} file(s))")
+        saved.extend(str(ap) for ap in ard_paths)
+    return saved
 
 
 def _dl_imd(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
@@ -339,7 +400,7 @@ def _dl_wfs(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
         task.log(f"  -> {path.name}: extracted {count} feature(s) in AOI.")
         saved.append(str(path))
         if idx + 1 < total:
-            time.sleep(0.35)  # be polite to the public GeoServer
+            time.sleep(0.35)
     return saved
 
 
