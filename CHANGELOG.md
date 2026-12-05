@@ -2,6 +2,9 @@
 
 All notable changes to the IMTI-GIS Toolkit. Versions follow `metadata.txt`.
 
+## [1.7.1] - 2026-12-04
+- **SRTM clip fix:** AOI polygons with self-intersections ("bow-ties", common in digitised boundaries) are repaired before the clip instead of being rejected by GDAL, so the DEM is now clipped to such AOIs. A failed clip is logged as `CLIP FAILED`. SWOT matching also repairs invalid tank and lake polygons.
+
 ## [1.7.0] - 2026-12-04
 - **New: SWOT Tank Water Levels window** (PO.DAAC). Earthdata login stored in the QGIS authentication database; tank polygon layer from the project or an uploaded file with a selectable `tank_id` field; separate download and results folders. Searches CMR over the tank extent, downloads LakeSP granules (existing files are reused), matches them to the tanks with OGR (no `geopandas`/`pandas`/`earthaccess` needed) and writes `swot_tank_obs.csv` and `swot_tank_summary.csv`, optionally loaded into QGIS. Port of the stand-alone `swot_download.py`.
 - **SRTM downloader:** optional clip to the AOI (polygon mask or bounding box) written as `SRTM_clip.tif` on the original pixel grid; when a clip exists only the clipped DEM is loaded.

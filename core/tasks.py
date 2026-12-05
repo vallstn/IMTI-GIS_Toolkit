@@ -281,7 +281,7 @@ def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
             except _Canceled:
                 raise
             except Exception as exc:  # noqa: BLE001 - tiles / mosaic are already on disk
-                task.log(f"[Warning] Could not clip the DEM to the AOI: {exc}")
+                task.log(f"[Warning] CLIP FAILED - the DEM was NOT clipped to the AOI: {exc}")
             finally:
                 if temp_vrt:
                     Path(temp_vrt).unlink(missing_ok=True)

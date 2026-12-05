@@ -271,7 +271,7 @@ def process_swot(
     """Match downloaded LakeSP shapefiles to the tank polygons and write the CSV results."""
     from osgeo import ogr, osr
 
-    from .gdal_utils import gdal_exceptions
+    from .gdal_utils import gdal_exceptions, repair_polygon
 
     flt = filters or SwotFilters()
     say = log or (lambda _m: None)
@@ -316,7 +316,7 @@ def process_swot(
         for key, g in by_id.items():
             g2 = g.Clone()
             g2.Transform(to_utm)
-            tank_buf[key] = g2.Buffer(flt.buffer_m)
+            tank_buf[key] = repair_polygon(g2).Buffer(flt.buffer_m)
         env_all = [g.GetEnvelope() for g in tank_buf.values()]
         minx = min(e[0] for e in env_all)
         maxx = max(e[1] for e in env_all)
@@ -360,6 +360,9 @@ def process_swot(
                     continue
                 g = geom.Clone()
                 g.Transform(tr)
+                g = repair_polygon(g)
+                if g is None or g.IsEmpty():
+                    continue
                 e = g.GetEnvelope()
                 if e[1] < minx or e[0] > maxx or e[3] < miny or e[2] > maxy:
                     continue

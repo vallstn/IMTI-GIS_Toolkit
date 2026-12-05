@@ -3,7 +3,7 @@ name=IMTI-GIS Toolkit
 qgisMinimumVersion=3.44
 qgisMaximumVersion=4.99
 description=Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) toolkit combining SRTM DEM, Landsat, Sentinel-1/2, IMD Pune gridded rainfall, and TNWRIMS GeoServer WFS downloaders with HydroRS Sentinel-2 water spread extraction, Strahler stream ordering, Auto-UTM catchment delineation, tank water balance simulation, and an Elevation-Area-Storage hypsometric dock panel.
-version=1.7.0
+version=1.7.1
 author=Vallatharasan Muthu
 email=vallatharasan@gmail.com
 license=GPL-3.0-or-later
@@ -16,7 +16,9 @@ icon=icons/hydro_icon.svg
 experimental=False
 deprecated=False
 supportsQt6=True
-changelog=1.7.0
+changelog=1.7.1
+    * SRTM clip: AOI polygons with self-intersections (common in digitised boundaries) are repaired before clipping instead of being rejected by GDAL, and a failed clip is logged as "CLIP FAILED". SWOT matching also repairs invalid tank / lake polygons.
+    1.7.0
     * NEW SWOT Tank Water Levels window (PO.DAAC): Earthdata login stored in the QGIS auth DB, tank polygon layer (project layer or uploaded file) with selectable tank_id field, download folder and results folder; searches CMR, downloads LakeSP granules, matches them to the tanks with OGR (no geopandas needed) and writes swot_tank_obs.csv + swot_tank_summary.csv, optionally loaded into QGIS.
     * SRTM downloader: optional clip to the AOI (polygon mask or bounding box) written as SRTM_clip.tif on the original pixel grid and loaded into QGIS.
     * Stability: the deprecated OGR 'Memory' driver (GDAL 3.11+) is replaced by a MEM/Memory helper, GDAL/OGR/OSR exception mode is scoped for all three modules, QgsCoordinateTransform uses a transform context, and a real-QGIS integration check (tests/qgis_integration_check.py) now passes on QGIS 3.44 (Qt5) and QGIS 4.4 (Qt6).

@@ -39,6 +39,43 @@ def ogr_memory_driver():
     raise RuntimeError("No in-memory OGR vector driver available in this GDAL build.")
 
 
+def repair_polygon(geom):
+    """Return a valid polygonal version of ``geom`` (self-intersections, duplicate vertices ... fixed).
+
+    Real-world AOI / tank layers often contain "bow-tie" rings; GDAL's cutline and GEOS overlay operations reject them.
+    Non-polygonal fragments produced by ``MakeValid`` are dropped.
+    """
+    if geom is None or geom.IsEmpty() or geom.IsValid():
+        return geom
+    fixed = None
+    try:
+        fixed = geom.MakeValid()
+    except RuntimeError:  # GDAL without GEOS MakeValid support
+        fixed = None
+    if fixed is None or fixed.IsEmpty():
+        fixed = geom.Buffer(0)
+
+    def _polys(g, out):
+        flat = ogr.GT_Flatten(g.GetGeometryType())
+        if flat == ogr.wkbPolygon:
+            out.append(g.Clone())
+        elif flat in (ogr.wkbMultiPolygon, ogr.wkbGeometryCollection):
+            for i in range(g.GetGeometryCount()):
+                _polys(g.GetGeometryRef(i), out)
+
+    parts: list = []
+    _polys(fixed, parts)
+    if not parts:
+        raise ValueError("The polygon is invalid and could not be repaired.")
+    multi = ogr.Geometry(ogr.wkbMultiPolygon)
+    for p in parts:
+        multi.AddGeometry(p)
+    srs = geom.GetSpatialReference()
+    if srs is not None:
+        multi.AssignSpatialReference(srs)
+    return multi
+
+
 def build_vrt_mosaic(files, vrt_path, nodata: float | None = None) -> str:
     """Build a virtual mosaic (VRT) of ``files`` and return its path.
 
@@ -81,6 +118,7 @@ def clip_raster_to_aoi(
         geom = ogr.CreateGeometryFromWkt(aoi_wkt_wgs84)
         if geom is None or geom.IsEmpty():
             raise ValueError("The AOI polygon is empty - cannot clip.")
+        geom = repair_polygon(geom)
         src = gdal.Open(src_path)
         if src is None:
             raise RuntimeError(f"Cannot open raster '{src_path}'.")

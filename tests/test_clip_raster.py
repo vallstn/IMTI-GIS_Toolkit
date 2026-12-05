@@ -55,6 +55,23 @@ class TestClipRasterToAoi(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.gu.clip_raster_to_aoi(self.src, self.d / "c3.tif", "POLYGON((80 20,81 20,81 21,80 20))")
 
+    def test_self_intersecting_aoi_is_repaired_not_rejected(self):
+        bowtie = "POLYGON((77.02 10.12, 77.07 10.18, 77.07 10.12, 77.02 10.18, 77.02 10.12))"  # figure-eight ring
+        out = self.gu.clip_raster_to_aoi(self.src, self.d / "c4.tif", bowtie, cutline=True)
+        ds = gdal.Open(out)
+        arr = ds.GetRasterBand(1).ReadAsArray()
+        self.assertGreater((arr != -32768).sum(), 0)
+        self.assertGreater((arr == -32768).sum(), 0)
+
+    def test_repair_polygon_returns_valid_polygonal_geometry(self):
+        from osgeo import ogr
+
+        bad = ogr.CreateGeometryFromWkt("POLYGON((0 0,2 2,2 0,0 2,0 0))")
+        self.assertFalse(bad.IsValid())
+        fixed = self.gu.repair_polygon(bad)
+        self.assertTrue(fixed.IsValid())
+        self.assertGreater(fixed.GetArea(), 0)
+
     def test_memory_driver_is_vector_capable(self):
         self.assertEqual("YES", self.gu.ogr_memory_driver().GetMetadataItem("DCAP_VECTOR"))
 
