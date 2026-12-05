@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit
 
 from ..core.aoi_utils import AoiExtent
@@ -86,7 +88,7 @@ class SrtmDownloaderWindow(BaseDownloaderWindow):
         self.settings.setValue("eo_downloader/srtm_clip_polygon", self.chk_clip_polygon.isChecked())
 
     def _paths_to_autoload(self, saved_paths: list[str]) -> list[str]:
-        clipped = [p for p in saved_paths if p.lower().endswith("_clip.tif")]
+        clipped = [p for p in saved_paths if Path(p).name.lower().startswith("srtm_clip") and p.lower().endswith(".tif")]
         if clipped:
             return clipped
         vrts = [p for p in saved_paths if p.lower().endswith(".vrt")]

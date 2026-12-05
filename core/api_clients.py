@@ -6,6 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -105,6 +106,51 @@ def _stream_response_to_file(
 DEM_MEMBER_SUFFIXES = {".hgt", ".tif", ".tiff"}
 
 
+def _file_crc32(path: Path) -> int:
+    crc = 0
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            crc = zlib.crc32(chunk, crc)
+    return crc & 0xFFFFFFFF
+
+
+def _same_content(path: Path, info: zipfile.ZipInfo) -> bool:
+    """True if ``path`` already holds exactly this archive member (size + CRC-32)."""
+    try:
+        return path.is_file() and path.stat().st_size == info.file_size and _file_crc32(path) == info.CRC
+    except OSError:
+        return False
+
+
+def writable_output_path(path: str | Path) -> Path:
+    """Return ``path`` if it can be (over)written, else the first free ``name_2``, ``name_3`` ... variant.
+
+    On Windows a file that is still loaded in QGIS (or any open handle) cannot be replaced; the same name is
+    simply reused when it is free.
+    """
+    path = Path(path)
+    if not path.exists():
+        return path
+    try:
+        with open(path, "ab"):
+            return path
+    except OSError:
+        pass
+    for n in range(2, 1000):
+        cand = path.with_name(f"{path.stem}_{n}{path.suffix}")
+        if not cand.exists():
+            return cand
+        try:
+            with open(cand, "ab"):
+                return cand
+        except OSError:
+            continue
+    raise RuntimeError(f"Cannot find a writable file name next to '{path}'.")
+
+
 def extract_dem_zip(zip_path: str | Path, output_dir: str | Path, keep_zip: bool = True) -> list[Path]:
     """Extract the elevation raster(s) of an SRTM / NASADEM tile archive into ``output_dir``.
 
@@ -113,9 +159,14 @@ def extract_dem_zip(zip_path: str | Path, output_dir: str | Path, keep_zip: bool
       ``output_dir`` (zip-slip).
     * The archive is integrity-checked first; with ``keep_zip=False`` it is deleted only after every
       raster has been extracted successfully.
+    * A raster that already exists with identical content (size + CRC-32) is reused - this also covers a tile
+      that is currently loaded in QGIS (Windows cannot replace open files).
+    * If a *different* file of that name exists (e.g. SRTMGL1 vs NASADEM tiles share the name ``n10e078.hgt``;
+      Windows names are case-insensitive) or it is locked, the raster is extracted into a sub-folder named after
+      the archive. ``.hgt`` files must keep their name because GDAL reads their position from it.
 
-    Returns the extracted raster paths. Raises ``RuntimeError`` for a corrupt archive or one
-    without any elevation raster.
+    Returns the extracted raster paths. Raises ``RuntimeError`` for a corrupt archive, one without any elevation
+    raster, or when a target is locked and cannot be worked around.
     """
     zip_path = Path(zip_path)
     out_dir = Path(output_dir)
@@ -133,14 +184,30 @@ def extract_dem_zip(zip_path: str | Path, output_dir: str | Path, keep_zip: bool
                 if not name or Path(name).suffix.lower() not in DEM_MEMBER_SUFFIXES:
                     continue
                 target = out_dir / name
+                if target.exists() and _same_content(target, info):
+                    extracted.append(target)  # identical file already there (possibly open in QGIS)
+                    continue
+                if target.exists():
+                    target = out_dir / zip_path.stem / name  # different product / locked: keep both, same file name
+                    if target.exists() and _same_content(target, info):
+                        extracted.append(target)
+                        continue
+                target.parent.mkdir(parents=True, exist_ok=True)
                 tmp = target.with_name(target.name + ".part")
-                with zf.open(info) as src, open(tmp, "wb") as dst:
-                    while True:
-                        chunk = src.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        dst.write(chunk)
-                tmp.replace(target)
+                try:
+                    with zf.open(info) as src, open(tmp, "wb") as dst:
+                        while True:
+                            chunk = src.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            dst.write(chunk)
+                    tmp.replace(target)
+                except OSError as exc:
+                    tmp.unlink(missing_ok=True)
+                    raise RuntimeError(
+                        f"Cannot write '{target}': {exc}. If this DEM is loaded in QGIS, remove the layer "
+                        "(or choose another output folder) and download again."
+                    ) from exc
                 extracted.append(target)
     except zipfile.BadZipFile as exc:
         raise RuntimeError(f"'{zip_path.name}' is not a valid zip archive: {exc}") from exc

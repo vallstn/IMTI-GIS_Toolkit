@@ -27,6 +27,7 @@ from .api_clients import (
     TnwrimsWfsClient,
     UsgsEarthExplorerClient,
     extract_dem_zip,
+    writable_output_path,
 )
 from .gdal_utils import build_vrt_mosaic, clip_raster_to_aoi
 from .landsat_preprocess import preprocess_landsat_scene
@@ -243,7 +244,7 @@ def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
         rasters = [s for s in saved if Path(s).suffix.lower() in {".hgt", ".tif", ".tiff"}]
         if len(rasters) >= 2:
             try:
-                vrt_path = Path(out_dir) / str(p.get("vrt_name", "SRTM_mosaic.vrt"))
+                vrt_path = writable_output_path(Path(out_dir) / str(p.get("vrt_name", "SRTM_mosaic.vrt")))
                 build_vrt_mosaic(rasters, vrt_path, nodata=-32768)
                 task.log(f"Built mosaic of {len(rasters)} tile(s): {vrt_path.name}")
                 saved.insert(0, str(vrt_path))
@@ -272,7 +273,7 @@ def _dl_srtm(task: BaseTask, items, out_dir: str, p: Params) -> list[str]:
                     temp_vrt = str(Path(out_dir) / "_clip_source.vrt")
                     build_vrt_mosaic(rasters, temp_vrt, nodata=-32768)
                     source = temp_vrt
-                clip_path = Path(out_dir) / str(p.get("clip_name", "SRTM_clip.tif"))
+                clip_path = writable_output_path(Path(out_dir) / str(p.get("clip_name", "SRTM_clip.tif")))
                 use_polygon = bool(p.get("clip_mask_polygon", True))
                 task.log(f"Clipping DEM to AOI '{aoi.source_label}' ({'polygon mask' if use_polygon else 'bounding box'})...")
                 clip_raster_to_aoi(source, clip_path, aoi.exact_wkt_polygon or aoi.wkt_polygon, cutline=use_polygon)

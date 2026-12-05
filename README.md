@@ -1,4 +1,4 @@
-# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.7.1)
+# IMTI-GIS Toolkit (`IMTI-GIS_Toolkit` v1.7.2)
 
 Unified QGIS 3.44 LTR (Qt5) and QGIS 4 (Qt6) compatible (`>= 3.44`) and QGIS 4 (`<= 4.99`) plugin combining **six Earth Observation, meteorological, TNWRIMS WFS and SWOT data downloader windows**, **three HydroRS hydrological & remote sensing Processing algorithms**, and an **interactive Elevation-Area-Storage & Hypsometric Curve dock panel**:
 
@@ -40,7 +40,7 @@ Compatibility is handled **with the PyQGIS API**, not with Qt5/Qt6 imports or `t
 * `python -m unittest discover -s tests` - pure-Python / GDAL unit tests (QGIS is stubbed; GDAL-dependent tests are skipped when `osgeo` is missing).
 * `python tests/qgis_integration_check.py` - runs inside a **real QGIS** (headless, set `QT_QPA_PLATFORM=offscreen`): imports, plugin menu/unload, every window, the Processing provider and algorithms, the SWOT and SRTM workflows (network mocked), the dock and the auth-DB credential store. Verified 50/50 on QGIS 3.44.7 (Qt 5.15) and QGIS 4.4.0 (Qt 6.11).
 
-## Architecture (v1.7.1)
+## Architecture (v1.7.2)
 
 ```
 plugin.py                 menu / toolbar / lifecycle (data-driven action tables)

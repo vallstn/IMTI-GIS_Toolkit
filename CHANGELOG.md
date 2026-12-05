@@ -2,6 +2,9 @@
 
 All notable changes to the IMTI-GIS Toolkit. Versions follow `metadata.txt`.
 
+## [1.7.2] - 2026-12-04
+- **SRTM on Windows:** downloading a tile that is still loaded in QGIS no longer fails with `[WinError 5] Access is denied`. A tile that already exists with identical content (size + CRC-32) is reused; a different tile with the same file name (SRTMGL1 vs NASADEM both use `n10e078.hgt`) is extracted into a sub-folder named after the archive (the `.hgt` name must stay unchanged because GDAL reads the position from it); a locked mosaic/clip output gets a free name such as `SRTM_clip_2.tif`.
+
 ## [1.7.1] - 2026-12-04
 - **SRTM clip fix:** AOI polygons with self-intersections ("bow-ties", common in digitised boundaries) are repaired before the clip instead of being rejected by GDAL, so the DEM is now clipped to such AOIs. A failed clip is logged as `CLIP FAILED`. SWOT matching also repairs invalid tank and lake polygons.
 
